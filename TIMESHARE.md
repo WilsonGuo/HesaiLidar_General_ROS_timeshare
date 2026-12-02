@@ -1,7 +1,6 @@
 # Hesai JT 系列 ROS1 驱动（含 timeshare）
 
 本分支 `JT` 基于禾赛官方 `HesaiLidar_ROS_2.0`（v2.0.12，SDK 2.0 子模块），
-并移植了旧版 `HesaiLidar_General_ROS_timeshare` 的 timeshare 机制。
 
 ## 1. 目录
 
@@ -28,13 +27,6 @@ HesaiLidar_ROS_2.0/           # ROS1 驱动源码（上游结构）
 
 - 单位：UTC 纳秒（uint64）
 - 路径：`$HOME/timeshare`
-- 布局兼容：
-  - 旧版驱动只写 8 字节（offset 0）；
-  - 本机相机/触发节点使用 `struct time_stamp { int64_t high; int64_t low; }`，读 offset 8；
-  - 本实现创建 **16 字节**文件，**offset 0 与 offset 8 写入同一个纳秒值**，两种消费者都能读到。
-- 代码位置：
-  - `src/manager/timeshare_writer.hpp`
-  - `src/manager/source_driver_ros1.hpp` 中的 `WriteTimeshare()` / `SendPointCloud()`
 
 验证：
 
@@ -43,17 +35,6 @@ od -An -tu8 ~/timeshare
 # 输出两列相同，单位为 ns
 ```
 
-或：
-
-```bash
-python3 - <<'PY'
-import mmap, os, struct
-p = os.path.expanduser("~/timeshare")
-with open(p, "rb") as f:
-    mm = mmap.mmap(f.fileno(), 16, access=mmap.ACCESS_READ)
-    print(struct.unpack("<QQ", mm[:16]))
-PY
-```
 
 ## 3. 编译（ROS1 Noetic）
 
@@ -150,8 +131,8 @@ ros2 run hesai_ros_driver hesai_ros_driver_node --ros-args \
   -p config_path:=/path/to/install/hesai_ros_driver/share/hesai_ros_driver/config/config.yaml
 ```
 
-`launch/dashing_start.py` 是 ROS2 launch 写法参考（文件名为 Dashing 时期遗留）；
-在 Humble 上建议按上面的 `ros2 run` 方式启动（已在该环境验证）。
+`launch/dashing_start.py` 是 ROS2 launch 写法参考；
+在 Humble 上建议按上面的 `ros2 run` 方式启动。
 
 点云话题默认为 `ros_send_point_cloud_topic`（见 `config/config.yaml`），
 ROS2 下消息类型为 `sensor_msgs/msg/PointCloud2`。
@@ -162,8 +143,3 @@ ROS2 下消息类型为 `sensor_msgs/msg/PointCloud2`。
 od -An -tu8 ~/timeshare        # 两列相同，单位 ns（UTC）
 ```
 
-### 7.5 已验证 / 未验证
-
-- 已验证：Ubuntu 22.04 + ROS2 Humble 下 `colcon build` 通过；节点可启动并输出
-  `[timeshare] mapped .../timeshare`，生成 16 字节文件。
-- 未验证：实际雷达点云与时间戳数值（验证机未接雷达）。
