@@ -117,3 +117,53 @@ JT128 的 M8 接口线序、PPS/NMEA 电平和与 GUNDA 同步器的接线见
   如需 JT128 最新修复可执行 `git -C src/driver/HesaiLidar_SDK_2.0 fetch && checkout origin/master` 后重编。
 - timeshare 写的是 LiDAR 时钟；绝对时间仍需外部 PPS/GPRMC（或 PTP）同步。
 - 代码遵循上游 BSD 许可。
+
+## 7. ROS2（Humble）使用说明
+
+本分支同时支持 ROS1 与 ROS2：`CMakeLists.txt` 通过 `ROS_VERSION` / `rclcpp` 自动切换，
+`package.xml` 使用条件依赖；timeshare 在两侧均已生效
+（ROS1 在 `source_driver_ros1.hpp`，ROS2 在 `source_driver_ros2.hpp`）。
+
+### 7.1 依赖
+
+- ROS2 Humble（Ubuntu 22.04）
+- `boost`、`yaml-cpp`、`libpcap-dev`
+- 子模块 `src/driver/HesaiLidar_SDK_2.0`（固定于 `357ff14`）
+
+### 7.2 编译
+
+```bash
+mkdir -p ~/hesai_ros2_ws/src && cd ~/hesai_ros2_ws/src
+git clone --recurse-submodules -b JT git@github.com:WilsonGuo/HesaiLidar_General_ROS_timeshare.git hesai_ros_driver
+cd ~/hesai_ros2_ws
+source /opt/ros/humble/setup.bash
+colcon build --packages-select hesai_ros_driver
+source install/setup.bash
+```
+
+### 7.3 启动
+
+ROS2 下配置通过节点参数 `config_path` 传入（与 ROS1 共用同一份 `config/config.yaml`）：
+
+```bash
+ros2 run hesai_ros_driver hesai_ros_driver_node --ros-args \
+  -p config_path:=/path/to/install/hesai_ros_driver/share/hesai_ros_driver/config/config.yaml
+```
+
+`launch/dashing_start.py` 是 ROS2 launch 写法参考（文件名为 Dashing 时期遗留）；
+在 Humble 上建议按上面的 `ros2 run` 方式启动（已在该环境验证）。
+
+点云话题默认为 `ros_send_point_cloud_topic`（见 `config/config.yaml`），
+ROS2 下消息类型为 `sensor_msgs/msg/PointCloud2`。
+
+### 7.4 timeshare 验证
+
+```bash
+od -An -tu8 ~/timeshare        # 两列相同，单位 ns（UTC）
+```
+
+### 7.5 已验证 / 未验证
+
+- 已验证：Ubuntu 22.04 + ROS2 Humble 下 `colcon build` 通过；节点可启动并输出
+  `[timeshare] mapped .../timeshare`，生成 16 字节文件。
+- 未验证：实际雷达点云与时间戳数值（验证机未接雷达）。
