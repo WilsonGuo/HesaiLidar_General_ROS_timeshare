@@ -1,5 +1,8 @@
 **添加了TimeShare机制，配套新版的硬件同步器，辅助雷达和相机的时间戳对齐**  
 
+说明：该分支仅面向XT系列雷达，JT16或JT128请切换到JT分支
+
+----
 
 
 [![Build Status](https://travis-ci.org/amc-nu/HesaiLidar_Pandar64_ros.svg?branch=master)](https://travis-ci.org/amc-nu/HesaiLidar_Pandar64_ros)
