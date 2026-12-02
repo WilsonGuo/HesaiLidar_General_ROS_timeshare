@@ -47,6 +47,7 @@
 #include <functional>
 #include <boost/thread.hpp>
 #include "source_drive_common.hpp"
+#include "timeshare_writer.hpp"
 
 class SourceDriver
 {
@@ -105,6 +106,9 @@ protected:
   // double From_degs_To_rads(double degree);
   std::string frame_id_;
 
+  // Timeshare: mirrors the latest LiDAR frame timestamp into $HOME/timeshare.
+  TimeshareWriter timeshare_;
+
   rclcpp::Subscription<std_msgs::msg::UInt8MultiArray>::SharedPtr crt_sub_;
   rclcpp::Subscription<hesai_ros_driver::msg::UdpFrame>::SharedPtr pkt_sub_;
   rclcpp::Publisher<hesai_ros_driver::msg::UdpFrame>::SharedPtr pkt_pub_;
@@ -125,6 +129,10 @@ inline void SourceDriver::Init(const YAML::Node& config)
   DriveYamlParam yaml_param;
   yaml_param.GetDriveYamlParam(config, driver_param);
   frame_id_ = driver_param.input_param.frame_id;
+
+  // Start the timeshare writer early so consumers can open $HOME/timeshare
+  // even before the first frame arrives.
+  timeshare_.Init();
 
   node_ptr_.reset(new rclcpp::Node("hesai_ros_driver_node"));
   if (driver_param.input_param.send_point_cloud_ros) {
@@ -177,6 +185,15 @@ inline void SourceDriver::Init(const YAML::Node& config)
     driver_ptr_->RegRecvCallback([this](const hesai::lidar::LidarDecodedFrame<hesai::lidar::LidarPointXYZIRT>& frame) {  
       this->SendPointCloud(frame);  
     });  
+  } else {
+    // Timeshare-only mode: keep $HOME/timeshare updated even when ROS point-cloud
+    // publication is disabled.
+    driver_ptr_->RegRecvCallback([this](const hesai::lidar::LidarDecodedFrame<hesai::lidar::LidarPointXYZIRT>& frame) {
+      const double ts = (frame.fParam.IsMultiFrameFrequency() == 0)
+                            ? frame.frame_start_timestamp
+                            : frame.multi_frame_start_timestamp;
+      timeshare_.Write(ts);
+    });
   }
   if (driver_param.input_param.send_imu_ros) {
     driver_ptr_->RegRecvCallback(std::bind(&SourceDriver::SendImuConfig, this, std::placeholders::_1));
@@ -227,6 +244,11 @@ inline void SourceDriver::SendPacket(const UdpFrame_t& msg, double timestamp)
 
 inline void SourceDriver::SendPointCloud(const LidarDecodedFrame<LidarPointXYZIRT>& msg)
 {
+  // Timeshare: publish this frame start timestamp (UTC ns) to $HOME/timeshare.
+  const double ts = (msg.fParam.IsMultiFrameFrequency() == 0)
+                         ? msg.frame_start_timestamp
+                         : msg.multi_frame_start_timestamp;
+  timeshare_.Write(ts);
   pub_->publish(ToRosMsg(msg, frame_id_));
 }
 
