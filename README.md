@@ -9,8 +9,9 @@
 This repository includes the ROS Driver for Hesai LiDAR sensor manufactured by Hesai Technology. 
 Developed based on [HesaiLidar_SDK_2.0](https://github.com/HesaiTechnology/HesaiLidar_SDK_2.0), After launched, the project will monitor UDP packets from Lidar,parse data and publish point cloud frames into ROS topic
 
-This branch (`JT`) is built and used with **ROS 1 (catkin)**; see `TIMESHARE.md` for the timeshare
-mechanism and the JT16/JT128 integration notes.
+This branch (`JT`) supports both **ROS 1 (catkin)** and **ROS 2 (ament)**; see `TIMESHARE.md` for the
+timeshare mechanism and the JT16/JT128 integration notes. ROS 2 (Humble) build/run steps are in
+[TIMESHARE.md 第 7 章「ROS2（Humble）使用说明」](TIMESHARE.md).
 
 ## Support Lidar type
 
